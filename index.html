@@ -87,6 +87,7 @@
     <input id="code" type="text" readonly>
 
     <div id="keypad">
+
         <button class="key" onclick="press(1)">1</button>
         <button class="key" onclick="press(2)">2</button>
         <button class="key" onclick="press(3)">3</button>
@@ -100,6 +101,7 @@
         <button class="key" onclick="press(9)">9</button>
 
         <button class="key" id="zero" onclick="press(0)">0</button>
+
     </div>
 
     <button id="confirm" onclick="checkCode()">CONFIRM</button>
@@ -108,58 +110,115 @@
 
     <div id="credit">SonicE Guest Residence</div>
 
+
     <script>
 
-        // ADD YOUR CODES HERE
+        // YOUR CLOUDFLARE WORKER ADDRESS
 
-        const outcomes = {
-
-            "6832": {
-                type: "text",
-                content: "You found the first record."
-            },
-        };
+        const API_URL = "https://codebreaker-checker.guesty1984blockate.workers.dev/";
 
 
         // KEYPAD
 
         function press(number) {
+
             document.getElementById("code").value += number;
+
         }
 
 
         // CHECK CODE
 
-        function checkCode() {
+        let currentMediaURL = null;
+
+        async function checkCode() {
 
             const code = document.getElementById("code").value;
             const result = document.getElementById("result");
 
-            result.innerHTML = "";
+            result.replaceChildren();
 
-            const outcome = outcomes[code];
-
-            if (!outcome) {
-                result.textContent = "INVALID CODE.";
-                return;
+            if (currentMediaURL) {
+                URL.revokeObjectURL(currentMediaURL);
+                currentMediaURL = null;
             }
 
-            if (outcome.type === "text") {
-                result.textContent = outcome.content;
+            result.textContent = "CHECKING...";
+
+            try {
+
+                const response = await fetch(API_URL, {
+
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        code: code
+                    })
+
+                });
+
+
+                // INVALID CODE OR SERVER ERROR
+
+                if (!response.ok) {
+
+                    result.textContent =
+                        response.status === 404
+                        ? "INVALID CODE."
+                        : "SERVER ERROR.";
+
+                    return;
+
+                }
+
+
+                // CHECK OUTCOME TYPE
+
+                const type = response.headers.get("X-Outcome-Type");
+
+
+                // AUDIO OR VIDEO
+
+                if (type === "audio" || type === "video") {
+
+                    const blob = await response.blob();
+
+                    currentMediaURL = URL.createObjectURL(blob);
+
+                    const media = document.createElement(type);
+
+                    media.src = currentMediaURL;
+                    media.controls = true;
+
+                    if (type === "video") {
+                        media.playsInline = true;
+                    }
+
+                    result.replaceChildren(media);
+
+                }
+
+
+                // TEXT
+
+                else {
+
+                    const data = await response.json();
+
+                    result.textContent = data.content;
+
+                }
+
             }
 
-            if (outcome.type === "audio") {
-                const audio = document.createElement("audio");
-                audio.src = outcome.content;
-                audio.controls = true;
-                result.appendChild(audio);
-            }
+            catch (error) {
 
-            if (outcome.type === "video") {
-                const video = document.createElement("video");
-                video.src = outcome.content;
-                video.controls = true;
-                result.appendChild(video);
+                result.textContent = "CONNECTION ERROR.";
+
             }
 
         }
