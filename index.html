@@ -115,125 +115,93 @@
 
     <div id="credit">SonicE Guest Residence</div>
 
-
     <script>
-
-        // YOUR CLOUDFLARE WORKER ADDRESS
 
         const API_URL = "https://codebreaker-checker.guesty1984blockate.workers.dev/";
 
-
-        // KEYPAD
+        let currentMediaURL = null;
 
         function press(number) {
-
-            document.getElementById("code").value += number;
-
+            let box = document.getElementById("code");
+            box.value = box.value + number;
         }
-
-
-        // BACKSPACE
 
         function backspace() {
-
-            const input = document.getElementById("code");
-
-            input.value = input.value.slice(0, -1);
-
+            let box = document.getElementById("code");
+            let oldCode = box.value;
+            box.value = oldCode.substring(0, oldCode.length - 1);
         }
-
-
-        // CHECK CODE
-
-        let currentMediaURL = null;
 
         async function checkCode() {
 
-            const code = document.getElementById("code").value;
-            const result = document.getElementById("result");
+            let box = document.getElementById("code");
+            let result = document.getElementById("result");
 
-            result.replaceChildren();
+            let enteredCode = box.value;
 
-            if (currentMediaURL) {
+            result.innerHTML = "";
+
+            if (currentMediaURL != null) {
                 URL.revokeObjectURL(currentMediaURL);
                 currentMediaURL = null;
             }
 
-            result.textContent = "CHECKING...";
+            result.innerHTML = "CHECKING...";
 
             try {
 
-                const response = await fetch(API_URL, {
-
+                let answer = await fetch(API_URL, {
                     method: "POST",
-
                     headers: {
                         "Content-Type": "application/json"
                     },
-
                     body: JSON.stringify({
-                        code: code
+                        code: enteredCode
                     })
-
                 });
 
-
-                // INVALID CODE OR SERVER ERROR
-
-                if (!response.ok) {
-
-                    result.textContent =
-                        response.status === 404
-                        ? "INVALID CODE."
-                        : "SERVER ERROR.";
-
+                if (answer.status == 404) {
+                    result.innerHTML = "INVALID CODE.";
                     return;
-
                 }
 
+                if (!answer.ok) {
+                    result.innerHTML = "SERVER ERROR.";
+                    return;
+                }
 
-                // CHECK OUTCOME TYPE
+                let mediaType = answer.headers.get("X-Outcome-Type");
 
-                const type = response.headers.get("X-Outcome-Type");
+                if (mediaType == "audio" || mediaType == "video") {
 
+                    let mediaFile = await answer.blob();
 
-                // AUDIO OR VIDEO
+                    currentMediaURL = URL.createObjectURL(mediaFile);
 
-                if (type === "audio" || type === "video") {
+                    let player = document.createElement(mediaType);
 
-                    const blob = await response.blob();
+                    player.src = currentMediaURL;
+                    player.controls = true;
 
-                    currentMediaURL = URL.createObjectURL(blob);
-
-                    const media = document.createElement(type);
-
-                    media.src = currentMediaURL;
-                    media.controls = true;
-
-                    if (type === "video") {
-                        media.playsInline = true;
+                    if (mediaType == "video") {
+                        player.playsInline = true;
                     }
 
-                    result.replaceChildren(media);
+                    result.innerHTML = "";
+                    result.appendChild(player);
+
+                } else {
+
+                    let information = await answer.json();
+
+                    result.innerHTML = "";
+                    result.textContent = information.content;
 
                 }
 
+            } catch (error) {
 
-                // TEXT
-
-                else {
-
-                    const data = await response.json();
-
-                    result.textContent = data.content;
-
-                }
-
-            }
-
-            catch (error) {
-
-                result.textContent = "CONNECTION ERROR.";
+                result.innerHTML = "CONNECTION ERROR.";
 
             }
 
