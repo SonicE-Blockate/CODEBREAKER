@@ -182,6 +182,11 @@
 
             let newTab = window.open("about:blank", "_blank");
 
+            if (newTab) {
+                newTab.document.title = "CODEBREAKER";
+                newTab.document.body.textContent = "Loading...";
+            }
+
             result.replaceChildren();
 
             if (currentMediaURL != null) {
