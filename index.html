@@ -175,6 +175,13 @@
 
             let enteredCode = box.value;
 
+            if (enteredCode.length == 0) {
+                result.textContent = "ENTER A CODE.";
+                return;
+            }
+
+            let newTab = window.open("about:blank", "_blank");
+
             result.replaceChildren();
 
             if (currentMediaURL != null) {
@@ -196,19 +203,26 @@
                     })
                 });
 
-                if (answer.status == 404) {
-                    result.textContent = "INVALID CODE.";
-                    return;
-                }
-
                 if (!answer.ok) {
-                    result.textContent = "SERVER ERROR.";
+
+                    if (newTab && !newTab.closed) {
+                        newTab.close();
+                    }
+
+                    result.textContent = answer.status == 404
+                        ? "INVALID CODE."
+                        : "SERVER ERROR.";
+
                     return;
                 }
 
                 let mediaType = answer.headers.get("X-Outcome-Type");
 
                 if (mediaType == "audio" || mediaType == "video") {
+
+                    if (newTab && !newTab.closed) {
+                        newTab.close();
+                    }
 
                     let mediaFile = await answer.blob();
 
@@ -241,21 +255,41 @@
 
                     let information = await answer.json();
 
-                    result.replaceChildren();
-
                     if (information.type == "link") {
 
-                        let link = document.createElement("a");
+                        let destination = new URL(information.url);
 
-                        link.href = information.url;
-                        link.textContent = information.title;
-                        link.target = "_blank";
-                        link.rel = "noopener noreferrer";
-                        link.className = "outcome-link";
+                        if (
+                            destination.protocol != "https:" &&
+                            destination.protocol != "http:"
+                        ) {
+                            throw new Error("Invalid link");
+                        }
 
-                        result.appendChild(link);
+                        if (newTab && !newTab.closed) {
+
+                            newTab.location.replace(destination.href);
+                            result.replaceChildren();
+
+                        } else {
+
+                            let link = document.createElement("a");
+
+                            link.href = destination.href;
+                            link.textContent = "OPEN LINK";
+                            link.target = "_blank";
+                            link.rel = "noopener noreferrer";
+                            link.className = "outcome-link";
+
+                            result.replaceChildren(link);
+
+                        }
 
                     } else {
+
+                        if (newTab && !newTab.closed) {
+                            newTab.close();
+                        }
 
                         result.textContent = information.content;
 
@@ -264,6 +298,10 @@
                 }
 
             } catch (error) {
+
+                if (newTab && !newTab.closed) {
+                    newTab.close();
+                }
 
                 result.textContent = "CONNECTION ERROR.";
 
