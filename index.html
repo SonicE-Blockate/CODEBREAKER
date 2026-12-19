@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -76,14 +77,27 @@
             width: auto;
             height: auto;
             max-width: 100%;
-            max-height: 75vh;
-            margin: 0 auto;
+            max-height: 70vh;
+            margin: 12px auto;
             object-fit: contain;
         }
 
         #result audio {
             margin-top: 10px;
             max-width: 100%;
+        }
+
+        .media-title {
+            font-size: 18px;
+            font-weight: normal;
+            margin: 15px 0;
+        }
+
+        .outcome-link {
+            color: white;
+            font-size: 16px;
+            text-decoration: underline;
+            cursor: pointer;
         }
 
         #credit {
@@ -161,14 +175,14 @@
 
             let enteredCode = box.value;
 
-            result.innerHTML = "";
+            result.replaceChildren();
 
             if (currentMediaURL != null) {
                 URL.revokeObjectURL(currentMediaURL);
                 currentMediaURL = null;
             }
 
-            result.innerHTML = "CHECKING...";
+            result.textContent = "CHECKING...";
 
             try {
 
@@ -183,12 +197,12 @@
                 });
 
                 if (answer.status == 404) {
-                    result.innerHTML = "INVALID CODE.";
+                    result.textContent = "INVALID CODE.";
                     return;
                 }
 
                 if (!answer.ok) {
-                    result.innerHTML = "SERVER ERROR.";
+                    result.textContent = "SERVER ERROR.";
                     return;
                 }
 
@@ -200,30 +214,58 @@
 
                     currentMediaURL = URL.createObjectURL(mediaFile);
 
+                    let title = answer.headers.get("X-Outcome-Title");
+
+                    if (title) {
+                        let heading = document.createElement("h2");
+                        heading.className = "media-title";
+                        heading.textContent = decodeURIComponent(title);
+                        result.replaceChildren(heading);
+                    } else {
+                        result.replaceChildren();
+                    }
+
                     let player = document.createElement(mediaType);
 
                     player.src = currentMediaURL;
                     player.controls = true;
+                    player.preload = "metadata";
 
                     if (mediaType == "video") {
                         player.playsInline = true;
                     }
 
-                    result.innerHTML = "";
                     result.appendChild(player);
 
                 } else {
 
                     let information = await answer.json();
 
-                    result.innerHTML = "";
-                    result.textContent = information.content;
+                    result.replaceChildren();
+
+                    if (information.type == "link") {
+
+                        let link = document.createElement("a");
+
+                        link.href = information.url;
+                        link.textContent = information.title;
+                        link.target = "_blank";
+                        link.rel = "noopener noreferrer";
+                        link.className = "outcome-link";
+
+                        result.appendChild(link);
+
+                    } else {
+
+                        result.textContent = information.content;
+
+                    }
 
                 }
 
             } catch (error) {
 
-                result.innerHTML = "CONNECTION ERROR.";
+                result.textContent = "CONNECTION ERROR.";
 
             }
 
